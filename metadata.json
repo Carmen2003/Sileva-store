@@ -1,0 +1,6 @@
+{
+  "name": "SILEVA STORE",
+  "description": "Sistema de entrevistas, diagnóstico de distribución en planta y análisis ABC para la boutique SILEVA STORE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "Seccion": {
+      "title": "Sección del formulario",
+      "description": "Agrupa preguntas ordenadas dentro de la entrevista de SILEVA STORE.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "descripcion": { "type": "string", "maxLength": 600 },
+        "orden": { "type": "number" },
+        "estado": { "type": "string", "enum": ["activa", "archivada"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nombre", "orden", "estado", "createdAt", "updatedAt"]
+    },
+    "Pregunta": {
+      "title": "Pregunta del formulario",
+      "description": "Pregunta configurable de la entrevista de diagnóstico.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "texto": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "descripcion": { "type": "string", "maxLength": 600 },
+        "tipo": {
+          "type": "string",
+          "enum": [
+            "corta",
+            "larga",
+            "unica",
+            "multiple",
+            "desplegable",
+            "escala",
+            "numero",
+            "fecha",
+            "si_no"
+          ]
+        },
+        "opciones": { "type": "array", "description": "Hasta 30 opciones de respuesta." },
+        "seccionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orden": { "type": "number" },
+        "estado": { "type": "string", "enum": ["activa", "archivada"] },
+        "obligatoria": { "type": "boolean" },
+        "maxSeleccion": { "type": "number" },
+        "permitirNoConoce": { "type": "boolean" },
+        "etiquetaNoConoce": { "type": "string", "maxLength": 100 },
+        "textoAdicionalEtiqueta": { "type": "string", "maxLength": 160 },
+        "textoAdicionalOpciones": { "type": "array" },
+        "escalaMinLabel": { "type": "string", "maxLength": 80 },
+        "escalaMaxLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "texto", "tipo", "opciones", "seccionId", "orden", "estado", "obligatoria", "createdAt", "updatedAt"]
+    },
+    "Entrevista": {
+      "title": "Entrevista registrada",
+      "description": "Registro de una entrevista realizada a la propietaria con copia histórica de la versión del formulario.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accessToken": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fechaRealizacion": { "type": "string", "maxLength": 64 },
+        "fechaFinalizacion": { "type": "string", "maxLength": 64 },
+        "estado": { "type": "string", "enum": ["en_progreso", "completada"] },
+        "versionFormularioId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "numeroVersion": { "type": "number" },
+        "nombreEntrevistada": { "type": "string", "maxLength": 160 },
+        "progresoPorcentaje": { "type": "number" },
+        "seccionActualIndex": { "type": "number" },
+        "respuestas": { "type": "object" },
+        "preguntasSnapshot": { "type": "array" },
+        "seccionesSnapshot": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "accessToken",
+        "fechaRealizacion",
+        "estado",
+        "versionFormularioId",
+        "numeroVersion",
+        "progresoPorcentaje",
+        "seccionActualIndex",
+        "respuestas",
+        "preguntasSnapshot",
+        "seccionesSnapshot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Version": {
+      "title": "Versión del formulario",
+      "description": "Instantánea inmutable de la estructura de secciones y preguntas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "numeroVersion": { "type": "number" },
+        "descripcionCambios": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "totalPreguntas": { "type": "number" },
+        "totalSecciones": { "type": "number" },
+        "preguntasIncluidas": { "type": "array" },
+        "seccionesIncluidas": { "type": "array" },
+        "autorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "autorEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "numeroVersion",
+        "descripcionCambios",
+        "totalPreguntas",
+        "totalSecciones",
+        "preguntasIncluidas",
+        "seccionesIncluidas",
+        "autorUid",
+        "createdAt"
+      ]
+    },
+    "AbcProducto": {
+      "title": "Producto ABC",
+      "description": "Registro cuantitativo de ventas por referencia para metodología ABC y diagrama de Pareto.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codigo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "nombre": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "categoria": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cantidadVendida": { "type": "number" },
+        "precioUnitario": { "type": "number" },
+        "costoUnitario": { "type": "number" },
+        "periodo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "codigo",
+        "nombre",
+        "categoria",
+        "cantidadVendida",
+        "precioUnitario",
+        "periodo",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Configuracion": {
+      "title": "Configuración del sistema",
+      "description": "Parámetros globales del formulario o de los umbrales ABC.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["formulario", "abc"] },
+        "versionActual": { "type": "string", "maxLength": 128 },
+        "numeroVersion": { "type": "number" },
+        "totalPreguntas": { "type": "number" },
+        "totalSecciones": { "type": "number" },
+        "seeded": { "type": "boolean" },
+        "limiteA": { "type": "number" },
+        "limiteB": { "type": "number" },
+        "moneda": { "type": "string", "maxLength": 16 },
+        "criterioPrincipal": { "type": "string", "enum": ["valor_ventas", "unidades", "margen"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "Administrador autorizado",
+      "description": "Cuenta autorizada para administrar el formulario y ver resultados.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "nombre": { "type": "string", "maxLength": 160 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/secciones/{seccionId}": {
+      "schema": { "$ref": "#/entities/Seccion" },
+      "description": "Secciones del formulario de entrevista (lectura pública de activas, escritura exclusiva de administradores)."
+    },
+    "/preguntas/{preguntaId}": {
+      "schema": { "$ref": "#/entities/Pregunta" },
+      "description": "Preguntas del formulario (lectura pública de activas, escritura exclusiva de administradores)."
+    },
+    "/entrevistas/{entrevistaId}": {
+      "schema": { "$ref": "#/entities/Entrevista" },
+      "description": "Entrevistas en progreso y completadas con snapshot histórico del formulario."
+    },
+    "/versiones/{versionId}": {
+      "schema": { "$ref": "#/entities/Version" },
+      "description": "Historial inmutable de versiones del formulario (solo administradores)."
+    },
+    "/abc_productos/{productoId}": {
+      "schema": { "$ref": "#/entities/AbcProducto" },
+      "description": "Datos cuantitativos de ventas para clasificación ABC y gráfico de Pareto."
+    },
+    "/configuracion/{configId}": {
+      "schema": { "$ref": "#/entities/Configuracion" },
+      "description": "Configuración activa del formulario y rangos ABC."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Lista blanca de UIDs administradores autorizados."
+    }
+  }
+}

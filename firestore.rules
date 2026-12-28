@@ -1,0 +1,397 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global hardened helper primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'carmeryi659@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptionalStringList(data, key, maxSize) {
+      return !(key in data) || (
+        data[key] is list
+        && data[key].size() <= maxSize
+        && (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Entity validation blueprints
+    // ---------------------------------------------------------
+    function isValidSeccion(data) {
+      return data.keys().hasAll(['id', 'nombre', 'orden', 'estado', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'nombre', 'descripcion', 'orden', 'estado', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 160
+        && isOptionalString(data, 'descripcion', 600)
+        && data.orden is number && data.orden >= 0 && data.orden <= 1000
+        && data.estado in ['activa', 'archivada']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPregunta(data) {
+      return data.keys().hasAll([
+          'id', 'texto', 'tipo', 'opciones', 'seccionId',
+          'orden', 'estado', 'obligatoria', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'texto', 'descripcion', 'tipo', 'opciones', 'seccionId',
+          'orden', 'estado', 'obligatoria', 'maxSeleccion',
+          'permitirNoConoce', 'etiquetaNoConoce',
+          'textoAdicionalEtiqueta', 'textoAdicionalOpciones',
+          'escalaMinLabel', 'escalaMaxLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.texto is string && data.texto.size() >= 1 && data.texto.size() <= 600
+        && isOptionalString(data, 'descripcion', 600)
+        && data.tipo in ['corta', 'larga', 'unica', 'multiple', 'desplegable', 'escala', 'numero', 'fecha', 'si_no']
+        && data.opciones is list && data.opciones.size() <= 30
+        && (data.opciones.size() == 0 || data.opciones[0] is string)
+        && isValidId(data.seccionId)
+        && data.orden is number && data.orden >= 0 && data.orden <= 5000
+        && data.estado in ['activa', 'archivada']
+        && data.obligatoria is bool
+        && isOptionalNumber(data, 'maxSeleccion', 1, 30)
+        && isOptionalBool(data, 'permitirNoConoce')
+        && isOptionalString(data, 'etiquetaNoConoce', 100)
+        && isOptionalString(data, 'textoAdicionalEtiqueta', 160)
+        && isOptionalStringList(data, 'textoAdicionalOpciones', 30)
+        && isOptionalString(data, 'escalaMinLabel', 80)
+        && isOptionalString(data, 'escalaMaxLabel', 80)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEntrevista(data) {
+      return data.keys().hasAll([
+          'id', 'accessToken', 'fechaRealizacion', 'estado',
+          'versionFormularioId', 'numeroVersion', 'progresoPorcentaje',
+          'seccionActualIndex', 'respuestas', 'preguntasSnapshot',
+          'seccionesSnapshot', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'accessToken', 'fechaRealizacion', 'fechaFinalizacion',
+          'estado', 'versionFormularioId', 'numeroVersion', 'nombreEntrevistada',
+          'progresoPorcentaje', 'seccionActualIndex', 'respuestas',
+          'preguntasSnapshot', 'seccionesSnapshot', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.accessToken is string
+        && data.accessToken.size() >= 16
+        && data.accessToken.size() <= 128
+        && data.accessToken.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.fechaRealizacion is string && data.fechaRealizacion.size() >= 1 && data.fechaRealizacion.size() <= 64
+        && isOptionalString(data, 'fechaFinalizacion', 64)
+        && data.estado in ['en_progreso', 'completada']
+        && isValidId(data.versionFormularioId)
+        && data.numeroVersion is number && data.numeroVersion >= 0 && data.numeroVersion <= 100000
+        && isOptionalString(data, 'nombreEntrevistada', 160)
+        && data.progresoPorcentaje is number && data.progresoPorcentaje >= 0 && data.progresoPorcentaje <= 100
+        && data.seccionActualIndex is number && data.seccionActualIndex >= 0 && data.seccionActualIndex <= 100
+        && data.respuestas is map && data.respuestas.size() <= 150
+        && data.preguntasSnapshot is list && data.preguntasSnapshot.size() <= 120
+        && (data.preguntasSnapshot.size() == 0 || data.preguntasSnapshot[0] is map)
+        && data.seccionesSnapshot is list && data.seccionesSnapshot.size() <= 30
+        && (data.seccionesSnapshot.size() == 0 || data.seccionesSnapshot[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVersion(data) {
+      return data.keys().hasAll([
+          'id', 'numeroVersion', 'descripcionCambios',
+          'totalPreguntas', 'totalSecciones',
+          'preguntasIncluidas', 'seccionesIncluidas',
+          'autorUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'numeroVersion', 'descripcionCambios',
+          'totalPreguntas', 'totalSecciones',
+          'preguntasIncluidas', 'seccionesIncluidas',
+          'autorUid', 'autorEmail', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.numeroVersion is number && data.numeroVersion >= 1 && data.numeroVersion <= 100000
+        && data.descripcionCambios is string && data.descripcionCambios.size() >= 1 && data.descripcionCambios.size() <= 500
+        && data.totalPreguntas is number && data.totalPreguntas >= 0 && data.totalPreguntas <= 120
+        && data.totalSecciones is number && data.totalSecciones >= 0 && data.totalSecciones <= 30
+        && data.preguntasIncluidas is list && data.preguntasIncluidas.size() <= 120
+        && (data.preguntasIncluidas.size() == 0 || data.preguntasIncluidas[0] is map)
+        && data.seccionesIncluidas is list && data.seccionesIncluidas.size() <= 30
+        && (data.seccionesIncluidas.size() == 0 || data.seccionesIncluidas[0] is map)
+        && data.autorUid is string && data.autorUid == request.auth.uid && data.autorUid.size() <= 128
+        && isOptionalString(data, 'autorEmail', 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAbcProducto(data) {
+      return data.keys().hasAll([
+          'id', 'codigo', 'nombre', 'categoria',
+          'cantidadVendida', 'precioUnitario', 'periodo',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'codigo', 'nombre', 'categoria',
+          'cantidadVendida', 'precioUnitario', 'costoUnitario',
+          'periodo', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.codigo is string && data.codigo.size() >= 1 && data.codigo.size() <= 80
+        && data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 200
+        && data.categoria is string && data.categoria.size() >= 1 && data.categoria.size() <= 120
+        && data.cantidadVendida is number && data.cantidadVendida >= 0 && data.cantidadVendida <= 100000000
+        && data.precioUnitario is number && data.precioUnitario >= 0 && data.precioUnitario <= 100000000
+        && isOptionalNumber(data, 'costoUnitario', 0, 100000000)
+        && data.periodo is string && data.periodo.size() >= 1 && data.periodo.size() <= 80
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConfig(data, configId) {
+      return data.keys().hasAll(['id', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'versionActual', 'numeroVersion', 'totalPreguntas', 'totalSecciones',
+          'seeded', 'limiteA', 'limiteB', 'moneda', 'criterioPrincipal', 'updatedAt'
+        ])
+        && data.id == configId
+        && data.id in ['formulario', 'abc']
+        && isOptionalString(data, 'versionActual', 128)
+        && isOptionalNumber(data, 'numeroVersion', 0, 100000)
+        && isOptionalNumber(data, 'totalPreguntas', 0, 500)
+        && isOptionalNumber(data, 'totalSecciones', 0, 100)
+        && isOptionalBool(data, 'seeded')
+        && isOptionalNumber(data, 'limiteA', 1, 98)
+        && isOptionalNumber(data, 'limiteB', 2, 99)
+        && isOptionalString(data, 'moneda', 16)
+        && (!('criterioPrincipal' in data) || data.criterioPrincipal in ['valor_ventas', 'unidades', 'margen'])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'addedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'nombre', 'addedBy', 'createdAt'])
+        && data.uid == adminUid
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && isOptionalString(data, 'nombre', 160)
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection rules
+    // ---------------------------------------------------------
+
+    // Startup connectivity check (read-only ping)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Authorized administrators
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isSignedIn() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminUser(incoming(), adminUid)
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminUser(incoming(), adminUid)
+        && incoming().uid == existing().uid
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'nombre']);
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Form sections (public read of active sections; admin writes)
+    match /secciones/{seccionId} {
+      allow get: if isValidId(seccionId) && (resource.data.estado == 'activa' || isAdmin());
+      allow list: if resource.data.estado == 'activa' || isAdmin();
+      allow create: if isValidId(seccionId)
+        && isAdmin()
+        && isValidSeccion(incoming())
+        && incoming().id == seccionId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(seccionId)
+        && isValidSeccion(incoming())
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'descripcion', 'orden', 'estado', 'updatedAt']);
+      allow delete: if isValidId(seccionId) && isAdmin();
+    }
+
+    // Form questions (public read of active questions; admin writes)
+    match /preguntas/{preguntaId} {
+      allow get: if isValidId(preguntaId) && (resource.data.estado == 'activa' || isAdmin());
+      allow list: if resource.data.estado == 'activa' || isAdmin();
+      allow create: if isValidId(preguntaId)
+        && isAdmin()
+        && isValidPregunta(incoming())
+        && incoming().id == preguntaId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/secciones/$(incoming().seccionId));
+      allow update: if isValidId(preguntaId)
+        && isValidPregunta(incoming())
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/secciones/$(incoming().seccionId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'texto', 'descripcion', 'tipo', 'opciones', 'seccionId',
+          'orden', 'estado', 'obligatoria', 'maxSeleccion',
+          'permitirNoConoce', 'etiquetaNoConoce',
+          'textoAdicionalEtiqueta', 'textoAdicionalOpciones',
+          'escalaMinLabel', 'escalaMaxLabel', 'updatedAt'
+        ]);
+      allow delete: if isValidId(preguntaId) && isAdmin();
+    }
+
+    // Immutable form version snapshots (admin only)
+    match /versiones/{versionId} {
+      allow get: if isValidId(versionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(versionId)
+        && isAdmin()
+        && isValidVersion(incoming())
+        && incoming().id == versionId
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Configuration documents
+    match /configuracion/{configId} {
+      allow get: if isValidId(configId) && (configId == 'formulario' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(configId)
+        && isAdmin()
+        && isValidConfig(incoming(), configId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && isValidConfig(incoming(), configId)
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'versionActual', 'numeroVersion', 'totalPreguntas', 'totalSecciones',
+          'seeded', 'limiteA', 'limiteB', 'moneda', 'criterioPrincipal', 'updatedAt'
+        ]);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // Interviews: respondent can create and update their own in-progress draft via accessToken;
+    // only admins can list, delete, or read completed interviews.
+    match /entrevistas/{entrevistaId} {
+      allow get: if isValidId(entrevistaId) && (isAdmin() || resource.data.estado == 'en_progreso');
+      allow list: if isAdmin();
+      allow create: if isValidId(entrevistaId)
+        && isValidEntrevista(incoming())
+        && incoming().id == entrevistaId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(entrevistaId)
+        && isValidEntrevista(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().versionFormularioId == existing().versionFormularioId
+        && incoming().numeroVersion == existing().numeroVersion
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().estado == 'en_progreso'
+            && incoming().accessToken == existing().accessToken
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'estado', 'nombreEntrevistada', 'respuestas',
+              'progresoPorcentaje', 'seccionActualIndex',
+              'fechaFinalizacion', 'fechaRealizacion', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(entrevistaId) && isAdmin();
+    }
+
+    // Quantitative ABC product sales (admin only)
+    match /abc_productos/{productoId} {
+      allow get: if isValidId(productoId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(productoId)
+        && isAdmin()
+        && isValidAbcProducto(incoming())
+        && incoming().id == productoId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productoId)
+        && isValidAbcProducto(incoming())
+        && isAdmin()
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'codigo', 'nombre', 'categoria',
+          'cantidadVendida', 'precioUnitario', 'costoUnitario',
+          'periodo', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productoId) && isAdmin();
+    }
+  }
+}
